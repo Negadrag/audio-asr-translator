@@ -12,7 +12,7 @@ class ControlPanel:
     def __init__(self, root):
         self.root = root
         root.title('Audio Translator')
-        root.geometry('460x330')
+        root.geometry('460x380')
         root.resizable(False, False)
 
         self.worker = None
@@ -51,32 +51,40 @@ class ControlPanel:
             state='readonly', width=30,
         ).grid(row=3, column=1, sticky='we', **pad)
 
-        ttk.Label(frame, text='Max phrase length (s):').grid(row=4, column=0, sticky='w', **pad)
-        self.segment_var = tk.DoubleVar(value=8.0)
+        ttk.Label(frame, text='Pause before caption (s):').grid(row=4, column=0, sticky='w', **pad)
+        self.pause_var = tk.DoubleVar(value=0.4)
+        ttk.Spinbox(
+            frame, from_=0.2, to=2.0, increment=0.1,
+            textvariable=self.pause_var, width=8,
+        ).grid(row=4, column=1, sticky='w', **pad)
+
+        ttk.Label(frame, text='Max phrase length (s):').grid(row=5, column=0, sticky='w', **pad)
+        self.segment_var = tk.DoubleVar(value=6.0)
         ttk.Spinbox(
             frame, from_=2.0, to=30.0, increment=1.0,
             textvariable=self.segment_var, width=8,
-        ).grid(row=4, column=1, sticky='w', **pad)
+        ).grid(row=5, column=1, sticky='w', **pad)
 
-        ttk.Label(frame, text='Input level:').grid(row=5, column=0, sticky='w', **pad)
+        ttk.Label(frame, text='Input level:').grid(row=6, column=0, sticky='w', **pad)
         self.level = ttk.Progressbar(frame, maximum=1.0, length=200)
-        self.level.grid(row=5, column=1, sticky='w', **pad)
+        self.level.grid(row=6, column=1, sticky='w', **pad)
 
         self.refresh_btn = ttk.Button(frame, text='Refresh devices', command=self._load_devices)
-        self.refresh_btn.grid(row=6, column=0, sticky='we', **pad)
+        self.refresh_btn.grid(row=7, column=0, sticky='we', **pad)
 
         self.toggle_btn = ttk.Button(frame, text='Start', command=self.on_toggle)
-        self.toggle_btn.grid(row=6, column=1, sticky='we', **pad)
+        self.toggle_btn.grid(row=7, column=1, sticky='we', **pad)
 
         self.status_var = tk.StringVar(value='Idle')
         ttk.Label(frame, textvariable=self.status_var, foreground='gray').grid(
-            row=7, column=0, columnspan=2, sticky='w', **pad)
+            row=8, column=0, columnspan=2, sticky='w', **pad)
 
         note = ('Captures whatever is already playing on the selected output — '
                 'no virtual cable needed, and you still hear it normally. '
-                'Speech is translated to English as each phrase finishes.')
+                'Speech is translated to English as each phrase finishes; '
+                'a shorter pause means faster captions but more fragments.')
         ttk.Label(frame, text=note, wraplength=420, foreground='#555').grid(
-            row=8, column=0, columnspan=2, sticky='w', **pad)
+            row=9, column=0, columnspan=2, sticky='w', **pad)
 
         self.root.protocol('WM_DELETE_WINDOW', self.on_close)
 
@@ -112,6 +120,7 @@ class ControlPanel:
             model_label=self.model_var.get(),
             mode=self.mode_var.get(),
             max_segment=self.segment_var.get(),
+            pause_gap=self.pause_var.get(),
             result_queue=self.result_queue,
         )
         self.worker.start()

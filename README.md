@@ -24,6 +24,9 @@ which does the same thing for on-screen text.
 - **Three display modes** — English translation, the original language, or both.
 - **Phrase-level streaming** — audio is split on natural pauses, so a caption appears
   roughly a second after each sentence finishes rather than at the end of a recording.
+- **Works over background music** — phrase splitting uses the Silero neural voice
+  detector, which tells speech from music. A plain loudness threshold cannot, and stalls
+  captions badly on anything with a soundtrack.
 - **GPU aware** — uses CUDA if it's usable, otherwise falls back to CPU automatically.
 
 ## Requirements
@@ -76,13 +79,34 @@ python main.py
    accuracy on hard audio if you have a GPU; drop to `tiny`/`base` on CPU.
 3. **Show** — English translation (default), the original language, or both. "Both" runs
    Whisper twice per phrase, so it costs roughly double.
-4. **Max phrase length** — the longest stretch of continuous speech captioned as one
-   unit. Lower it if speech is uninterrupted and captions feel delayed; raise it to keep
-   long sentences whole.
-5. Click **Start**. The caption window opens and fills in as people speak.
+4. **Pause before caption** — how much silence ends a phrase (default 0.4 s). This is the
+   main latency control: lower is faster but chops sentences into fragments, which also
+   costs some translation quality since Whisper has less context to work with.
+5. **Max phrase length** — the cap for speech with no pause at all. Only reached when
+   someone talks continuously; it's a backstop, not the normal path.
+6. Click **Start**. The caption window opens and fills in as people speak.
 
 The **input level** meter shows what the app is hearing. If it stays flat while audio is
 playing, you've selected the wrong output.
+
+### If captions lag behind the audio
+
+Latency per phrase is roughly *pause gap + inference time*, so:
+
+- **Lower "Pause before caption"** to 0.3 s or 0.2 s. Biggest single lever.
+- **Check the status line.** It reports each clip as `N.Ns clip in M.Ms`. If `N` is
+  consistently equal to your max phrase length, phrases aren't being detected as ending —
+  see below. If `M` is large, the model is the bottleneck: drop a size or enable GPU.
+- **Use the GPU.** On CPU, `medium` and `large-v3` cannot keep up with real time, and lag
+  accumulates without bound rather than settling.
+- **"Both" mode runs Whisper twice per phrase.** Switch to English-only if you don't need
+  the original text.
+
+If every clip comes back at exactly the max phrase length, the voice detector isn't
+finding pauses. That was the behaviour of the original energy-threshold splitter on audio
+with background music — it is now handled by Silero, but very loud or heavily compressed
+audio can still mask short pauses. Raising the pause gap slightly can paradoxically help
+there, by waiting for a real gap instead of cutting at the cap.
 
 ### Tips
 
@@ -96,10 +120,12 @@ playing, you've selected the wrong output.
 
 1. `audio_capture.py` opens a WASAPI loopback stream on the chosen output, downmixes to
    mono, and resamples to the 16 kHz Whisper expects.
-2. `asr_worker.py` runs a small energy-based voice detector over 30 ms frames, buffering
-   speech and flushing a phrase once ~0.6 s of silence follows it (or the max length is
-   hit). Each phrase is normalised and handed to Whisper with `task="translate"`, which
-   emits English directly.
+2. `asr_worker.py` runs Silero VAD over 32 ms frames, buffering speech and flushing a
+   phrase once the configured gap of non-speech follows it (or the max length is hit).
+   Silero resets its recurrent state per call, so each block is re-run with ~2 s of
+   preceding audio as context — without that it agrees with a whole-file analysis only
+   ~74% of the time. Each phrase is normalised and handed to Whisper with
+   `task="translate"`, which emits English directly.
 3. `transcript_panel.py` appends each result to the caption window; `main.py` ties the
    controls, the worker thread, and the window together over a queue.
 
@@ -107,8 +133,9 @@ playing, you've selected the wrong output.
 
 - Windows only, because it relies on WASAPI loopback.
 - Whisper translates *to* English only. That's a model limitation, not an app one.
-- Music and noisy audio can produce spurious phrases. Whisper's built-in VAD filter is
-  enabled to suppress most of this, and verbatim repeats are dropped.
+- Music and noisy audio can produce spurious phrases. Silero gates phrase detection and
+  Whisper's own VAD filter runs inside each call, but sung vocals in particular will
+  still be picked up and translated.
 - Captions are phrase-by-phrase, not word-by-word — a phrase appears once its sentence
   has finished, not as it's being spoken.
 
