@@ -38,8 +38,8 @@ which does the same thing for on-screen text.
 ## Installation
 
 ```bash
-git clone https://github.com/Negadrag/audio-translator.git
-cd audio-translator
+git clone https://github.com/Negadrag/audio-asr-translator.git
+cd audio-asr-translator
 pip install -r requirements.txt
 ```
 
