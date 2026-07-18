@@ -1,0 +1,5 @@
+# CUDA 12 runtime libraries for NVIDIA GPU acceleration.
+# CTranslate2 (the engine behind faster-whisper) links against CUDA 12
+# specifically — a CUDA 13 PyTorch install does not satisfy it.
+nvidia-cublas-cu12
+nvidia-cudnn-cu12

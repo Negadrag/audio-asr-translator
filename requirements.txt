@@ -1,0 +1,4 @@
+faster-whisper
+pyaudiowpatch
+numpy
+scipy
